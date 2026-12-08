@@ -1429,6 +1429,69 @@ const RichTextCellControl = ({ value, onChange, disabled }) => {
   );
 };
 
+// "image" repeater al-mező: kompakt kép-cella. A kiválasztott médium URL-jét tárolja
+// (nem attachment ID-t) - ugyanúgy, mint a legfelső szintű ImageUploadControl, így a
+// séma-tervező / Excel / vágólap / hotlink mind sima szövegként kezelheti.
+const ImageCellControl = ({ value, onChange, disabled }) => {
+  const url = typeof value === "string" ? value : "";
+  const openMediaUploader = () => {
+    if (disabled || !window.wp || !window.wp.media) return;
+    const wpMedia = window.wp.media({
+      title: "Kép kiválasztása vagy feltöltése",
+      button: { text: "Kép használata" },
+      multiple: false,
+      library: { type: "image" },
+    });
+    wpMedia.on("select", () => {
+      const attachment = wpMedia.state().get("selection").first().toJSON();
+      onChange(attachment.url);
+    });
+    wpMedia.open();
+  };
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+      <div
+        onClick={openMediaUploader}
+        title={disabled ? "" : "Kép kiválasztása"}
+        style={{
+          width: "64px",
+          height: "48px",
+          border: url ? "1px solid #dcdcde" : "1px dashed #c3c4c7",
+          borderRadius: "4px",
+          background: url ? "#fff" : "#fbfbfc",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          cursor: disabled ? "default" : "pointer",
+          overflow: "hidden",
+          flexShrink: 0,
+        }}>
+        {url ? (
+          <img
+            src={url}
+            alt="Előnézet"
+            style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
+          />
+        ) : (
+          <span style={{ color: "#a7aaad", fontSize: "11px" }}>Nincs kép</span>
+        )}
+      </div>
+      {!disabled && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+          <Button isSecondary isSmall onClick={openMediaUploader}>
+            {url ? "Csere" : "Kép választása"}
+          </Button>
+          {url && (
+            <Button isDestructive isLink onClick={() => onChange("")}>
+              Eltávolítás
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
 // --- Táblázatos szerkesztő: sor / táblázat vágólapra másolása és beillesztése ---
 // A használat: két böngészőlapon két szak nyitva, az egyikről a másikra a
 // vágólapon (JSON-string) átvihető egy sor vagy az egész táblázat, minden
@@ -1753,6 +1816,15 @@ const RepeaterControl = ({
           onChange={(v) => updateRow(index, sf.key, v)}
           disabled={isReadonly}
           style={{ marginBottom: 0 }}
+        />
+      );
+    }
+    if (sf.type === "image") {
+      return (
+        <ImageCellControl
+          value={row[sf.key]}
+          disabled={isReadonly}
+          onChange={(v) => updateRow(index, sf.key, v)}
         />
       );
     }

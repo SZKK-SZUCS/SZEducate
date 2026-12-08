@@ -5,6 +5,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class SZEducate_Elementor {
 
+	// Virtuális láthatóság-kulcs: a képzéshez kapcsolt (publikált, az aktuális nyelven látszó)
+	// hírek száma. Lásd SZEducate_Related_News.
+	const RELATED_NEWS_KEY = '_related_news';
+
 	public function init() {
 		add_action( 'elementor/dynamic_tags/register', array( $this, 'register_dynamic_tags' ) );
 		add_action( 'elementor/widgets/register', array( $this, 'register_widgets' ) );
@@ -85,7 +89,9 @@ class SZEducate_Elementor {
 		if ( $cache !== null ) return $cache;
 
 		$schema  = json_decode( get_option( 'szeducate_local_schema', '[]' ), true );
-		$options = array();
+		// Virtuális kulcs: nem a képzés course_data-jában van, hanem a képzéshez rendelt
+		// hírek (bejegyzések) száma - így a "Híreink" szekció eltűnhet, ha nincs kapcsolt hír.
+		$options = array( self::RELATED_NEWS_KEY => 'Kapcsolódó hírek száma [' . self::RELATED_NEWS_KEY . ']' );
 		if ( is_array( $schema ) ) {
 			foreach ( $schema as $group ) {
 				if ( empty( $group['fields'] ) || ! is_array( $group['fields'] ) ) continue;
@@ -110,6 +116,21 @@ class SZEducate_Elementor {
 		if ( is_array( $v ) ) return ! empty( $v );
 		$n = function_exists( 'mb_strtolower' ) ? mb_strtolower( trim( (string) $v ), 'UTF-8' ) : strtolower( trim( (string) $v ) );
 		return ! in_array( $n, array( '', '0', 'false', 'hamis', 'nem', 'no', 'n' ), true );
+	}
+
+	// Egy láthatóság-kulcs aktuális értéke. A virtuális _related_news a kapcsolt hírek
+	// száma; 0 esetén üres string (hogy az "ÜRES" / "NEM ÜRES" szabály természetesen
+	// működjön), egyébként a darabszám szövegként ("3" - "EGYENLŐ" / IGAZ is használható).
+	private function get_rule_value( $key, $data ) {
+		if ( $key === self::RELATED_NEWS_KEY ) {
+			$post_id = (int) get_the_ID();
+			if ( $post_id <= 0 || ! class_exists( 'SZEducate_Related_News' ) ) {
+				return '';
+			}
+			$count = SZEducate_Related_News::count_published( $post_id );
+			return $count > 0 ? (string) $count : '';
+		}
+		return isset( $data[ $key ] ) ? $data[ $key ] : '';
 	}
 
 	// Egy mezőérték illeszkedik-e a szabályra. (Közös a szakasz/oszlop/konténer/widget
@@ -243,7 +264,7 @@ class SZEducate_Elementor {
 		$match_count = 0;
 		$total_keys  = count( $keys );
 		foreach ( $keys as $key ) {
-			$actual = isset( $data[ $key ] ) ? $data[ $key ] : '';
+			$actual = $this->get_rule_value( $key, $data );
 			if ( $this->sz_rule_matches( $actual, $rule, $target ) ) {
 				$match_count++;
 			}
@@ -526,7 +547,7 @@ class SZEducate_Elementor {
 			$n   = isset( $r['tab_number'] ) ? intval( $r['tab_number'] ) : 0;
 			$key = isset( $r['field_key'] ) ? trim( (string) $r['field_key'] ) : '';
 			if ( $n < 1 || $key === '' ) continue;
-			$actual = isset( $data[ $key ] ) ? $data[ $key ] : '';
+			$actual = $this->get_rule_value( $key, $data );
 			$rule   = isset( $r['rule'] ) ? $r['rule'] : 'empty';
 			$value  = isset( $r['value'] ) ? $r['value'] : '';
 			if ( $this->sz_rule_matches( $actual, $rule, $value ) ) {
