@@ -238,7 +238,11 @@ class SZEducate_Schema {
 				{ val: 'number', text: 'Szám' },
 				{ val: 'select', text: 'Dropdown' },
 				{ val: 'boolean', text: 'Kapcsoló' },
-				{ val: 'url', text: 'Link' }
+				{ val: 'url', text: 'Link' },
+				// "image": a Médiatárból választott kép URL-je (nem attachment ID) - a Kliens
+				// szerkesztő a legfelső szintű Kép mezővel azonos módon tárolja, a Repeater
+				// widget <img>-ként jeleníti meg.
+				{ val: 'image', text: 'Kép (Médiatár)' }
 			];
 			// Egy beágyazott lista al-mezője már NEM lehet maga is lista (max. 1 szint mélységig
 			// engedjük az egymásba ágyazást), hogy a szerkesztő felület és az adatszerkezet is átlátható maradjon.

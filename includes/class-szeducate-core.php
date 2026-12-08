@@ -18,6 +18,7 @@ class SZEducate_Core {
 		require_once SZEDUCATE_PLUGIN_DIR . 'includes/class-szeducate-import-export.php';
 		require_once SZEDUCATE_PLUGIN_DIR . 'includes/class-szeducate-elementor.php';
 		require_once SZEDUCATE_PLUGIN_DIR . 'includes/class-szeducate-featured.php';
+		require_once SZEDUCATE_PLUGIN_DIR . 'includes/class-szeducate-related-news.php';
 
 		$this->settings = get_option( 'szeducate_settings', array() );
 
@@ -78,5 +79,8 @@ class SZEducate_Core {
 
 		$featured = new SZEducate_Featured();
 		$featured->init();
+
+		$related_news = new SZEducate_Related_News();
+		$related_news->init();
 	}
 }

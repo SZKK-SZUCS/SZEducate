@@ -9,6 +9,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 // natív <video>-ként, minden más nyers hivatkozásként. A képarány / max. szélesség /
 // igazítás / lekerekítés / árnyék Elementor-vezérlőkből állítható; az arány-doboz
 // reszponzív (a lejátszó mindig kitölti).
+require_once SZEDUCATE_PLUGIN_DIR . 'includes/class-szeducate-video-embed.php';
+
 class SZEducate_Video_Widget extends \Elementor\Widget_Base {
 
 	public function get_name() { return 'szeducate_video'; }
@@ -200,31 +202,9 @@ class SZEducate_Video_Widget extends \Elementor\Widget_Base {
 		<?php
 	}
 
-	// Az URL-ből lejátszható markupot állít elő: előbb a WP beépített oEmbed
-	// szolgáltatói (YouTube, Vimeo, Dailymotion, ...), majd közvetlen videófájl
-	// natív <video>-ként. Ha egyik sem, üres stringet ad (a render() ilyenkor
-	// egyszerű hivatkozást tesz ki).
+	// Az URL-ből lejátszható markup (oEmbed / natív <video>) - a logika közös a Repeater
+	// widget kártyás lejátszó-gombjával, lásd SZEducate_Video_Embed.
 	private function build_player( $url ) {
-		$oembed = wp_oembed_get( $url, array( 'width' => 1280 ) );
-		if ( is_string( $oembed ) && $oembed !== '' ) {
-			// Az oEmbed-kimenet megbízható szolgáltatói iframe - de a biztonság kedvéért
-			// engedjük át egy szűk kses-en (iframe + a szokásos attribútumai).
-			return wp_kses( $oembed, array(
-				'iframe' => array(
-					'src' => array(), 'width' => array(), 'height' => array(), 'title' => array(),
-					'frameborder' => array(), 'allow' => array(), 'allowfullscreen' => array(),
-					'loading' => array(), 'referrerpolicy' => array(), 'sandbox' => array(),
-					'class' => array(), 'style' => array(),
-				),
-			) );
-		}
-
-		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
-		$ext  = strtolower( pathinfo( $path, PATHINFO_EXTENSION ) );
-		if ( in_array( $ext, array( 'mp4', 'webm', 'ogv', 'ogg', 'mov', 'm4v' ), true ) ) {
-			return '<video controls playsinline preload="metadata" src="' . esc_url( $url ) . '"></video>';
-		}
-
-		return '';
+		return SZEducate_Video_Embed::player_html( $url );
 	}
 }
