@@ -155,6 +155,13 @@ Az élő weboldalak (Kliensek) a Plugin Update Checker segítségével figyelik 
 
 ## Changelog
 
+### 0.9.82
+
+- **Repeater `image` almező.** A Séma Tervezőben a repeater almezői közé új „Kép (Médiatár)" típus vehető fel; a Kliens szerkesztőben Médiatár-választó (a tárolt érték a kép URL-je), a Repeater widget `<img loading="lazy">`-ként írja ki.
+- **Repeater widget: „Kártyák (szerepekkel)" elrendezés.** Az almezők szerepekhez rendelhetők (kép, cím, alcím, szöveg, link, gomb felirat – fix felirattal –, videó). Stabil `szeducate-card*` BEM-osztályok, 0 specificitású alap-CSS, rács vagy lapozós carousel mód (automatikus léptetés, hover-megállás, `prefers-reduced-motion`, Előző/Következő gomb), videó lejátszás-gomb. Az alapértelmezett elrendezés a Táblázat; a régi kártya felirata „Kártyák (címke + érték)".
+- **Kapcsolódó hírek.** A bejegyzéseken „Kapcsolódó képzések" meta box; Loop Grid „Query ID" = `szeducate_related_news` az aktuális képzéshez rendelt híreket adja (Polylang-fordításokkal). A SZEducate Láthatóságban új virtuális mező: „Kapcsolódó hírek száma" (`_related_news`).
+- **Képzés Videó widget:** az oEmbed-feloldás eredménye tranziensben gyorsítótárazva (közös segéd a kártyák lejátszójával).
+
 ### 0.9.81
 
 - **Támogatási Táblázat: a „Képz. forma" jelölés jelvényként jelenik meg.** Az N / L / T jelölés ugyanolyan jelvény, mint a Fin. forma A / K jelvénye (azonos betűtípus, méret, belső margó, lekerekítés), így nem tér el a tipográfiája, és telefonon sem csúszik el. Új beállítások: Képz. forma jelvény szövegszíne és háttere.
