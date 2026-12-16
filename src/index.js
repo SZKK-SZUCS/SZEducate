@@ -2182,7 +2182,63 @@ const SZEducateEditor = () => {
     permissions,
     existingTitle,
     existingData,
+    ajaxUrl,
   } = window.szEducateData || {};
+
+  // Az oldalbetöltéskori REST nonce lejárhat: az fk.sze.hu-n a Keycloak-munkamenet
+  // lejártakor a WP kiléptet, a "Munkamenet lejárt" ablakban újra be lehet lépni, de
+  // az új munkamenethez a RÉGI nonce már nem érvényes - minden mentés 403-mal bukott,
+  // amíg valaki újra nem töltötte az oldalt (és ezzel el nem dobta a módosításait).
+  // Ezért a nonce ref-ben él, és restFetch() szükség esetén újat kér hozzá.
+  const nonceRef = useRef(nonce);
+
+  const refreshNonce = () =>
+    fetch(`${ajaxUrl || window.ajaxurl}?action=rest-nonce`, {
+      credentials: "same-origin",
+    })
+      .then((res) => (res.ok ? res.text() : ""))
+      .then((text) => {
+        const fresh = (text || "").trim();
+        // A WP sikeres válasza egy 10 karakteres hex nonce; bejelentkezés nélkül "0" jön.
+        if (/^[a-f0-9]{10}$/i.test(fresh)) {
+          nonceRef.current = fresh;
+          return true;
+        }
+        return false;
+      })
+      .catch(() => false);
+
+  // fetch() a mindig aktuális nonce-szal. Érvénytelen nonce-nál (403
+  // rest_cookie_invalid_nonce) egyszer friss nonce-ot kér és újrapróbál; ha ez nem
+  // sikerül, a bejelentkezés tényleg lejárt -> sessionExpired hibát dob.
+  const restFetch = (url, options = {}, retried = false) =>
+    fetch(url, {
+      ...options,
+      headers: { ...(options.headers || {}), "X-WP-Nonce": nonceRef.current },
+    }).then(async (res) => {
+      if (res.status !== 403 || retried) return res;
+      const body = await res
+        .clone()
+        .json()
+        .catch(() => null);
+      if (!body || body.code !== "rest_cookie_invalid_nonce") return res;
+      if (await refreshNonce()) return restFetch(url, options, true);
+      const err = new Error("session_expired");
+      err.sessionExpired = true;
+      throw err;
+    });
+
+  // A WP Heartbeat (pl. a "Munkamenet lejárt" ablakból való újrabelépés után) friss
+  // REST nonce-ot is küld - ha jön, átvesszük, így már az első mentés is sikerül.
+  useEffect(() => {
+    const $ = window.jQuery;
+    if (!$) return undefined;
+    const onTick = (event, data) => {
+      if (data && data.rest_nonce) nonceRef.current = data.rest_nonce;
+    };
+    $(document).on("heartbeat-tick", onTick);
+    return () => $(document).off("heartbeat-tick", onTick);
+  }, []);
 
   const [title, setTitle] = useState(existingTitle || "");
   const [formData, setFormData] = useState(existingData || {});
@@ -2192,6 +2248,9 @@ const SZEducateEditor = () => {
   const [jumpToTab, setJumpToTab] = useState(null);
   const [tabForceKey, setTabForceKey] = useState(0);
   const [lastSavedAt, setLastSavedAt] = useState(null);
+  // Az utolsó SIKERTELEN mentés ideje: amíg be van állítva, a gomb alatt piros jelzés
+  // mutatja, hogy a módosítások csak ezen a lapon vannak meg (nem a sárga "nem mentett").
+  const [saveFailedAt, setSaveFailedAt] = useState(null);
   // Néhány mezőtípus (pl. WYSIWYG) nem kontrollált komponens - a saját belső állapotát
   // csak induláskor olvassa be, ezért egy programozott visszaállításnál (mező-reset vagy
   // verzió-visszaállítás) újra kell "kényszeríteni" a mountolását, hogy a látható tartalom
@@ -2249,9 +2308,7 @@ const SZEducateEditor = () => {
   const fetchVersions = () => {
     if (!postId || !versionsUrl) return;
     setIsLoadingVersions(true);
-    fetch(`${versionsUrl}?post_id=${postId}`, {
-      headers: { "X-WP-Nonce": nonce },
-    })
+    restFetch(`${versionsUrl}?post_id=${postId}`)
       .then((res) => res.json())
       .then((data) => {
         if (data.success) {
@@ -2280,9 +2337,9 @@ const SZEducateEditor = () => {
     let cancelled = false;
 
     const acquireLock = () => {
-      fetch(lockUrl, {
+      restFetch(lockUrl, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-WP-Nonce": nonce },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           post_id: postId,
           user: currentUser,
@@ -2317,7 +2374,7 @@ const SZEducateEditor = () => {
       });
       const url = `${lockUrl}${
         lockUrl.indexOf("?") === -1 ? "?" : "&"
-      }_wpnonce=${encodeURIComponent(nonce)}`;
+      }_wpnonce=${encodeURIComponent(nonceRef.current)}`;
 
       if (navigator.sendBeacon) {
         navigator.sendBeacon(
@@ -2327,7 +2384,10 @@ const SZEducateEditor = () => {
       } else {
         fetch(url, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-WP-Nonce": nonce },
+          headers: {
+            "Content-Type": "application/json",
+            "X-WP-Nonce": nonceRef.current,
+          },
           body: payload,
           keepalive: true,
         }).catch(() => {});
@@ -2362,11 +2422,8 @@ const SZEducateEditor = () => {
     }
 
     setIsRestoring(version.id);
-    fetch(
+    restFetch(
       `${versionsUrl}/${version.id}?post_id=${postId}&source=${versionsSource}`,
-      {
-        headers: { "X-WP-Nonce": nonce },
-      },
     )
       .then((res) => res.json())
       .then((data) => {
@@ -3041,31 +3098,66 @@ const SZEducateEditor = () => {
       }
     }
 
-    fetch(restUrl, {
+    // A sikertelen mentést korábban a nyers WP-üzenet jelezte ("A süti ellenőrzés
+    // sikertelen"), amiből nem derült ki, hogy NEM mentett - ezért mondjuk ki, és
+    // azt is, hogy mit tegyen (főleg: NE töltse újra az oldalt, mert elveszne minden).
+    const SESSION_EXPIRED_TEXT =
+      "A mentés NEM történt meg, mert lejárt a bejelentkezésed. A módosításaid ezen a lapon megvannak - NE töltsd újra és ne zárd be az oldalt! Jelentkezz be újra (a felugró ablakban vagy egy új lapon), majd nyomd meg ismét az „Adatlap Mentése” gombot.";
+    const failSave = (text) => {
+      setSaveFailedAt(new Date());
+      setMessage({ type: "error", text });
+      setIsSaving(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    restFetch(restUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-WP-Nonce": nonce },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         local_post_id: postId,
         title: title,
         course_data: processedData,
       }),
     })
-      .then((res) => res.json())
+      // Nem JSON válasz (pl. a bejelentkező oldal HTML-je) is hibának számít, nem
+      // "hálózati hibának" - a szerver elérhető volt, csak nem mentett.
+      .then((res) =>
+        res.json().catch(() => ({ success: false, code: "invalid_response" })),
+      )
       .then((data) => {
         if (data.success) {
           setMessage({ type: "success", text: data.message });
           savedSnapshot.current = { title, formData };
           setLastSavedAt(new Date());
+          setSaveFailedAt(null);
           fetchVersions();
+          setIsSaving(false);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } else if (
+          data.code === "rest_cookie_invalid_nonce" ||
+          data.code === "rest_not_logged_in" ||
+          data.code === "invalid_response"
+        ) {
+          failSave(SESSION_EXPIRED_TEXT);
+        } else if (data.local_post_id) {
+          // "Helyben mentve, DE a Hub hibát jelzett": helyben MENTETT, ezért nem
+          // jelöljük sikertelennek - a korábbi viselkedés marad (hibaüzenet, a Hub-
+          // szinkron miatt a "nem mentett" állapot is megmarad, újra lehet próbálni).
+          setMessage({ type: "error", text: data.message });
+          setIsSaving(false);
+          window.scrollTo({ top: 0, behavior: "smooth" });
         } else {
-          setMessage({ type: "error", text: data.message || data.code });
+          failSave(
+            `A mentés NEM történt meg: ${data.message || data.code || "ismeretlen hiba"}`,
+          );
         }
-        setIsSaving(false);
-        window.scrollTo({ top: 0, behavior: "smooth" });
       })
       .catch((err) => {
-        setMessage({ type: "error", text: "Kritikus hálózati hiba történt!" });
-        setIsSaving(false);
+        failSave(
+          err && err.sessionExpired
+            ? SESSION_EXPIRED_TEXT
+            : "A mentés NEM történt meg: nem sikerült elérni a szervert. A módosításaid ezen a lapon megvannak - ellenőrizd a kapcsolatot, majd próbáld újra a mentést.",
+        );
       });
   };
 
@@ -3386,7 +3478,16 @@ const SZEducateEditor = () => {
                       textAlign: "center",
                       fontSize: "12px",
                     }}>
-                    {isDirty ? (
+                    {saveFailedAt && isDirty ? (
+                      <span style={{ color: "#b32d2e", fontWeight: 600 }}>
+                        &#10007; Mentés sikertelen{" "}
+                        {saveFailedAt.toLocaleTimeString("hu-HU", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                        -kor - a módosítások NINCSENEK elmentve
+                      </span>
+                    ) : isDirty ? (
                       <span style={{ color: "#996800", fontWeight: 600 }}>
                         &#9679; Nem mentett módosítások
                       </span>

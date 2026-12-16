@@ -1061,6 +1061,8 @@ class SZEducate_Client {
 					'restUrl'       => esc_url_raw( rest_url( 'szeducate/v1/client/course' ) ),
 					'versionsUrl'   => esc_url_raw( rest_url( 'szeducate/v1/client/course-versions' ) ),
 					'lockUrl'       => esc_url_raw( rest_url( 'szeducate/v1/client/course-lock' ) ),
+					// A lejárt REST nonce pótlásához (core "rest-nonce" AJAX-művelet), lásd src/index.js restFetch().
+					'ajaxUrl'       => admin_url( 'admin-ajax.php' ),
 					'currentUser'   => $current_user_label,
 					'schema'        => json_decode( get_option( 'szeducate_local_schema', '[]' ), true ),
 					'permissions'   => json_decode( get_option( 'szeducate_client_permissions', '{}' ), true ),
