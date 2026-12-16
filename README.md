@@ -155,6 +155,10 @@ Az élő weboldalak (Kliensek) a Plugin Update Checker segítségével figyelik 
 
 ## Changelog
 
+### 0.9.84
+
+- **SEO alapok a Kliens oldalon (#105).** A képzésoldalak (`sz_course`) `<meta name="description">`-t kapnak a képzés adataiból (`kepzes_rovid_bemutatasa` → `leiras` → `leiras_osszefoglalas` → `cta_szoveg`, HTML nélkül, 155 karakterre szóhatáron vágva); SEO-bővítmény (Yoast, Rank Math, SEOPress, AIOSEO) mellett nem ír semmit. Az Elementor lebegőgomb (`e-floating-buttons`) kikerül a WP-webtérképből.
+
 ### 0.9.83
 
 - **Szerkesztő: lejárt munkamenet után nem bukik el csendben a mentés (#104).** A REST nonce mostantól frissíthető: érvénytelen nonce-nál (403 `rest_cookie_invalid_nonce`) a szerkesztő friss nonce-ot kér (`admin-ajax.php?action=rest-nonce`) és egyszer újrapróbál, a Heartbeat `rest_nonce`-át is átveszi – így a „Munkamenet lejárt" ablakból való újrabelépés után oldal-újratöltés nélkül lehet menteni (mentés, verziók, visszaállítás, szerkesztési zár). Sikertelen mentésnél egyértelmű üzenet („A mentés NEM történt meg…, ne töltsd újra az oldalt") és piros „Mentés sikertelen hh:mm" jelzés a gomb alatt.
