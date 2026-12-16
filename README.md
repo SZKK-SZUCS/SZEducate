@@ -155,6 +155,10 @@ Az élő weboldalak (Kliensek) a Plugin Update Checker segítségével figyelik 
 
 ## Changelog
 
+### 0.9.83
+
+- **Szerkesztő: lejárt munkamenet után nem bukik el csendben a mentés (#104).** A REST nonce mostantól frissíthető: érvénytelen nonce-nál (403 `rest_cookie_invalid_nonce`) a szerkesztő friss nonce-ot kér (`admin-ajax.php?action=rest-nonce`) és egyszer újrapróbál, a Heartbeat `rest_nonce`-át is átveszi – így a „Munkamenet lejárt" ablakból való újrabelépés után oldal-újratöltés nélkül lehet menteni (mentés, verziók, visszaállítás, szerkesztési zár). Sikertelen mentésnél egyértelmű üzenet („A mentés NEM történt meg…, ne töltsd újra az oldalt") és piros „Mentés sikertelen hh:mm" jelzés a gomb alatt.
+
 ### 0.9.82
 
 - **Repeater `image` almező.** A Séma Tervezőben a repeater almezői közé új „Kép (Médiatár)" típus vehető fel; a Kliens szerkesztőben Médiatár-választó (a tárolt érték a kép URL-je), a Repeater widget `<img loading="lazy">`-ként írja ki.
