@@ -74,7 +74,11 @@ class SZEducate_Video_Dynamic_Tag extends \Elementor\Core\DynamicTags\Tag {
 		// beírt "mailto:" / "tel:" előtaggal együtt "tel:http://+36..." hibát adna. Ezért itt
 		// a séma nélküli (tisztított) értéket adjuk; a séma vagy az "Előtte" mezőből jön,
 		// vagy - ha az üres - mi tesszük hozzá.
-		$link = SZEducate_Contact_Link::classify( $data[ $field_key ] );
+		// Egy URL-mezőbe egyetlen cél fér: több cím / szám közül az elsőt adjuk. Szabad
+		// szövegből ("nincs link", "*") nem készítünk "http://nincs link" célt.
+		$items = SZEducate_Contact_Link::parse_list( $data[ $field_key ] );
+		if ( ! $items || $items[0]['kind'] === 'text' ) return;
+		$link = $items[0];
 		if ( $link['kind'] !== 'url' ) {
 			$before = $this->get_settings( 'before' );
 			echo esc_attr( ( is_string( $before ) && trim( $before ) !== '' ) ? $link['value'] : $link['scheme'] . $link['value'] );

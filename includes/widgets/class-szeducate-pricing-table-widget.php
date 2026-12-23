@@ -1048,7 +1048,12 @@ class SZEducate_Pricing_Table_Widget extends \Elementor\Widget_Base {
 
 			/* Lapozó - a gombszínek Elementor-vezéreltek (Stílus > Lapozó), itt csak a szerkezet. */
 			#<?php echo esc_attr( $widget_id ); ?> .sz-pt-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; }
-			#<?php echo esc_attr( $widget_id ); ?> .sz-pt-pager-btn { cursor: pointer; font: inherit; min-width: 34px; height: 34px; padding: 0 9px; border: 1px solid; border-radius: 6px; background: transparent; display: inline-flex; align-items: center; justify-content: center; line-height: 1; transition: background-color .15s ease, color .15s ease, border-color .15s ease; }
+			/* A színek alapértéke :where()-ben: az ID-s szelektor erősebb lenne az Elementor-vezérlőknél,
+			   és az aktív oldal fehér száma átlátszó gombon, láthatatlanul jelenne meg. */
+			:where(#<?php echo esc_attr( $widget_id ); ?>) .sz-pt-pager-btn { border-color: currentColor; }
+			/* A nem aktív gomb hátterére nincs vezérlő: itt az ID kell, hogy a téma gombstílusa ne üssön át. */
+			#<?php echo esc_attr( $widget_id ); ?> .sz-pt-pager-btn:not(.is-active) { background: transparent; }
+			#<?php echo esc_attr( $widget_id ); ?> .sz-pt-pager-btn { cursor: pointer; font: inherit; min-width: 34px; height: 34px; padding: 0 9px; border-width: 1px; border-style: solid; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; transition: background-color .15s ease, color .15s ease, border-color .15s ease; }
 			#<?php echo esc_attr( $widget_id ); ?> .sz-pt-pager-btn:disabled { opacity: .4; cursor: default; }
 			#<?php echo esc_attr( $widget_id ); ?> .sz-pt-pager-btn.is-active { cursor: default; }
 			#<?php echo esc_attr( $widget_id ); ?> .sz-pt-pager-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
@@ -1061,9 +1066,11 @@ class SZEducate_Pricing_Table_Widget extends \Elementor\Widget_Base {
 				#<?php echo esc_attr( $widget_id ); ?> .sz-pt-table td { display: block; width: auto; }
 				#<?php echo esc_attr( $widget_id ); ?> .sz-pt-table tr { margin-bottom: 14px; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
 				#<?php echo esc_attr( $widget_id ); ?> .sz-pt-table tr:last-child { margin-bottom: 0; }
-				#<?php echo esc_attr( $widget_id ); ?> .sz-pt-table td { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: right; border-bottom: 1px solid rgba(0,0,0,.07); }
+				/* flex-wrap: a hosszú szaknév a címke alá, teljes szélességbe kerül - egy sorban
+				   nem férne el, és a sor overflow:hidden-je levágná a végét. */
+				#<?php echo esc_attr( $widget_id ); ?> .sz-pt-table td { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 12px; text-align: right; border-bottom: 1px solid rgba(0,0,0,.07); }
 				#<?php echo esc_attr( $widget_id ); ?> .sz-pt-table td:last-child { border-bottom: none; }
-				#<?php echo esc_attr( $widget_id ); ?> .sz-pt-table td::before { content: attr(data-label); font-weight: 700; text-align: left; opacity: .7; margin-right: 12px; white-space: nowrap; }
+				#<?php echo esc_attr( $widget_id ); ?> .sz-pt-table td::before { content: attr(data-label); font-weight: 700; text-align: left; opacity: .7; margin-right: auto; white-space: nowrap; }
 				#<?php echo esc_attr( $widget_id ); ?> .sz-pt-tabs { justify-content: stretch; }
 				#<?php echo esc_attr( $widget_id ); ?> .sz-pt-tab { flex: 1 1 auto; text-align: center; }
 			}
@@ -1109,6 +1116,10 @@ class SZEducate_Pricing_Table_Widget extends \Elementor\Widget_Base {
 			function positionIndicator( tab, animate ) {
 				if ( ! indicator || ! tab || ! tabsWrap ) return;
 				var tabRect = tab.getBoundingClientRect();
+				// Rejtett szülőben (pl. egy Elementor Tabs nem aktív fülén) minden méret 0: a jelző
+				// ilyenkor egy elkent pötty lenne a bal felső sarokban.
+				indicator.style.visibility = tabRect.width ? '' : 'hidden';
+				if ( ! tabRect.width ) return;
 				var wrapRect = tabsWrap.getBoundingClientRect();
 				var x = tabRect.left - wrapRect.left - INDICATOR_PAD;
 				var y = tabRect.top - wrapRect.top - INDICATOR_PAD;
@@ -1199,10 +1210,13 @@ class SZEducate_Pricing_Table_Widget extends \Elementor\Widget_Base {
 			var activeTab = root.querySelector('.sz-pt-tab.sz-pt-tab-active') || tabs[0];
 			if ( activeTab ) positionIndicator( activeTab, false );
 
-			window.addEventListener('resize', function(){
+			function refreshIndicator() {
 				var current = root.querySelector('.sz-pt-tab.sz-pt-tab-active');
 				if ( current ) positionIndicator( current, false );
-			});
+			}
+			window.addEventListener('resize', refreshIndicator);
+			// Az ablakméret nem változik, amikor a táblázat egy fülváltástól válik láthatóvá.
+			if ( window.ResizeObserver && tabsWrap ) new ResizeObserver( refreshIndicator ).observe( tabsWrap );
 		})();
 		</script>
 		<?php

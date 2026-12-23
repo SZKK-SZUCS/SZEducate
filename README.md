@@ -155,6 +155,12 @@ Az élő weboldalak (Kliensek) a Plugin Update Checker segítségével figyelik 
 
 ## Changelog
 
+### 0.9.85
+
+- **Hívható telefonlinkek, több cím / szám egy mezőben.** A „36 (96) 613-750" és „(96) 613-560" alakú számokból `tel:+36…` hivatkozás készül (eddig `+` nélküli, nem hívható szám), a perjeles mellék a tárcsázóban szünet után megy ki. Ha egy mezőben több e-mail vagy telefonszám áll, mindegyik külön linket kap; a szabad szövegből („nincs link", `*`) nem lesz `http://…` hivatkozás.
+- **Logikai mező: „1" helyett „Igen".** Az Excel-importból szövegként érkező `1` / `0` érték is Igen / Nem formában jelenik meg.
+- **Támogatási Táblázat mobilon és fülön belül.** Telefonon a hosszú szaknév a címke alá törik, nem vágódik le a vége; a fül jelzője nem marad elkent folt, ha a táblázat rejtett fülön töltődik be; a lapozóban látszik az aktív oldal száma, és érvényesül a „Gomb keret" szín.
+
 ### 0.9.84
 
 - **SEO alapok a Kliens oldalon (#105).** A képzésoldalak (`sz_course`) `<meta name="description">`-t kapnak a képzés adataiból (`kepzes_rovid_bemutatasa` → `leiras` → `leiras_osszefoglalas` → `cta_szoveg`, HTML nélkül, 155 karakterre szóhatáron vágva); SEO-bővítmény (Yoast, Rank Math, SEOPress, AIOSEO) mellett nem ír semmit. Az Elementor lebegőgomb (`e-floating-buttons`) kikerül a WP-webtérképből.
