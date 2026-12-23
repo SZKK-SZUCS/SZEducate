@@ -220,6 +220,13 @@ class SZEducate_Dynamic_Tag extends \Elementor\Core\DynamicTags\Tag {
 
 		$value = $data[ $field_key ];
 
+		// A logikai mező az Excel-importból "1" / "0" szövegként is érkezhet: a típus alapján
+		// kell eldönteni, különben "Igen" helyett "1" jelenne meg.
+		if ( is_scalar( $value ) && ! is_bool( $value ) && $this->get_field_type( $field_key ) === 'boolean' ) {
+			$bool = filter_var( $value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE );
+			if ( $bool !== null ) $value = $bool;
+		}
+
 		// Több opciós mező ";"-vel elválasztott szövegként tárolva -> listává alakítjuk,
 		// hogy ne nyersen (a tárolt ";"-kkel) íródjon ki, hanem az elválasztó-vezérlő
 		// szerint. (A séma-szintű tárolás mezőnként ingadozik: hol JSON tömb, hol string.)
@@ -236,28 +243,42 @@ class SZEducate_Dynamic_Tag extends \Elementor\Core\DynamicTags\Tag {
 		// mutató inline hivatkozás (pl. „Kattints ide"), nem csak nyers URL-ként.
 		if ( $this->get_settings( 'render_as' ) === 'link' && is_string( $value ) ) {
 			// E-mail / telefonszám: a séma nélküli érték esc_url-je "http://"-t fűzne elé -
-			// itt mindig mi tesszük hozzá a "mailto:" / "tel:" előtagot.
-			$contact = SZEducate_Contact_Link::classify( $value );
-			$url     = esc_url( $contact['scheme'] . $contact['value'] );
-			if ( $url === '' ) return; // érvénytelen / nem támogatott protokoll -> a Fallback él
-
+			// itt mindig mi tesszük hozzá a "mailto:" / "tel:" előtagot. Egy mezőben több
+			// cím / szám is állhat, ezek külön hivatkozást kapnak.
+			$items     = SZEducate_Contact_Link::parse_list( $value );
 			$link_text = $this->get_settings( 'link_text' );
-			if ( $link_text === null || $link_text === '' ) $link_text = $value;
+			$has_text  = is_string( $link_text ) && $link_text !== '';
+
+			// Szabad szöveg (pl. "nincs link"): nincs hova vinnie, ezért nem lesz belőle <a>.
+			// Saját felirattal ("Megtekintés") félrevezető lenne kiírni -> a Fallback él.
+			if ( $items && $items[0]['kind'] === 'text' ) {
+				if ( ! $has_text ) echo esc_html( $items[0]['text'] );
+				return;
+			}
+			if ( $has_text ) $items = array_slice( $items, 0, 1 );
+
+			$target = ( $this->get_settings( 'link_new_tab' ) === 'yes' )
+				? ' target="_blank" rel="noopener noreferrer"'
+				: '';
+			$links  = array();
+			foreach ( $items as $item ) {
+				$url = esc_url( $item['scheme'] . $item['value'] );
+				if ( $url === '' ) continue; // érvénytelen / nem támogatott protokoll
+
+				$html = '<a href="' . $url . '"' . $target . '>' . esc_html( $has_text ? $link_text : $item['text'] ) . '</a>';
+				// A másolás ikon a hivatkozáson KÍVÜL áll, hogy a kattintás ne nyissa meg azt.
+				if ( $this->get_settings( 'copy_button' ) === 'yes' ) {
+					$html .= SZEducate_Contact_Link::copy_button( $item['value'] );
+				}
+				$links[] = $html;
+			}
+			if ( ! $links ) return; // -> a Fallback él
 
 			$prefix = $this->get_settings( 'link_prefix' );
 			if ( is_string( $prefix ) && $prefix !== '' ) {
 				echo esc_html( $prefix );
 			}
-
-			$target = ( $this->get_settings( 'link_new_tab' ) === 'yes' )
-				? ' target="_blank" rel="noopener noreferrer"'
-				: '';
-
-			echo '<a href="' . $url . '"' . $target . '>' . esc_html( $link_text ) . '</a>';
-			// A másolás ikon a hivatkozáson KÍVÜL áll, hogy a kattintás ne nyissa meg azt.
-			if ( $this->get_settings( 'copy_button' ) === 'yes' ) {
-				echo SZEducate_Contact_Link::copy_button( $contact['value'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a segéd maga escape-el
-			}
+			echo implode( ', ', $links ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- az elemek fent, egyenként escape-elve
 			return;
 		}
 
